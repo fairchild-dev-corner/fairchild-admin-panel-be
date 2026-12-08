@@ -448,7 +448,6 @@ func (r *BlastsRepository) NextSendingBlast(ctx context.Context) (*models.BlastJ
 	}
 	return &j, nil
 }
-
 func (r *BlastsRepository) ClaimBatch(ctx context.Context, blastID int64, limit int) ([]models.QueuedMessage, error) {
 	var batch []models.QueuedMessage
 	err := database.WithTx(ctx, r.DB, func(tx *sql.Tx) error {
