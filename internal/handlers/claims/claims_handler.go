@@ -38,6 +38,7 @@ func (h *ClaimsHandler) RegisterRoutes(admin *gin.RouterGroup) {
 	admin.GET("/account-claims", need(caps.ClaimsView), h.handleList)
 	admin.GET("/account-claims/export", need(caps.ClaimsView), h.handleExport)
 	admin.GET("/account-claims/:id", need(caps.ClaimsView), h.handleGet)
+	admin.GET("/account-claims/:id/photos/:kind", need(caps.ClaimsView), h.handlePhoto)
 	admin.PUT("/account-claims/:id/approve", need(caps.ClaimsReview), h.handleApprove)
 	admin.PUT("/account-claims/:id/reject", need(caps.ClaimsReview), h.handleReject)
 	admin.DELETE("/account-claims/:id", need(caps.ClaimsReview), h.handleDelete)
