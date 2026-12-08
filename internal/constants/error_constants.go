@@ -44,6 +44,8 @@ const (
 	CLAIM_INVALID_CONTACT    = "The requested email or mobile number isn't valid. Reject the claim and ask the member to submit it again"
 	INVALID_CLAIM_FILTER     = "status must be one of: pending, approved, rejected, all; month is YYYY-MM and year is YYYY, not both"
 	CLAIM_STILL_PENDING      = "Approve or reject this claim before deleting it"
+	CLAIM_PHOTO_NOT_FOUND    = "This claim has no such photo"
+	CLAIM_PHOTO_UNAVAILABLE  = "The photo could not be loaded from storage. Check that BLOB_READ_WRITE_TOKEN is set for this service"
 	LOCKED_ACCOUNT_NOT_FOUND = "This account isn't locked anymore. It may have been unlocked already or the lock expired"
 	INVALID_LOCK_FILTER      = "status must be locked, unlocked or all; month is YYYY-MM and year is YYYY, not both"
 	BLAST_NOT_FOUND          = "Blast not found"
@@ -64,6 +66,9 @@ const (
 	BLAST_SKIPPED_TEST_MODE   = "Test mode: not on BLAST_TEST_RECIPIENTS"
 	BLAST_SKIPPED_CANCELLED   = "Blast cancelled before this was sent"
 	INVALID_VOTER_FILTER      = "status must be all, eligible or ineligible"
+	INVALID_GIFT_CHECK_FILTER = "status must be one of: all, claimed, unclaimed, ineligible"
+	GIFT_CHECK_NOT_ELIGIBLE   = "This member is not eligible to claim a gift check"
+	GIFT_CHECK_NOT_FOUND      = "No member with a QR code has that member number"
 	MASTER_LIST_NO_FILE       = "Choose an Excel (.xlsx) or CSV file to upload"
 	PASSWORD_INCORRECT        = "That password is incorrect"
 	PASSWORD_TOO_SHORT        = "Use at least 12 characters for your new password"
@@ -225,6 +230,12 @@ var ErrClaimInvalidContact = errors.New(CLAIM_INVALID_CONTACT)
 // ErrClaimStillPending: only a reviewed claim can be deleted.
 var ErrClaimStillPending = errors.New(CLAIM_STILL_PENDING)
 
+// ErrClaimPhotoNotFound: the claim has no selfie or ID photo of that kind.
+var ErrClaimPhotoNotFound = errors.New(CLAIM_PHOTO_NOT_FOUND)
+
+// ErrClaimPhotoUnavailable: the blob store could not be read (no token, or it refused).
+var ErrClaimPhotoUnavailable = errors.New(CLAIM_PHOTO_UNAVAILABLE)
+
 // ErrLockedAccountNotFound covers an unknown or malformed lock id and a lock
 // that has since expired or been lifted.
 var ErrLockedAccountNotFound = errors.New(LOCKED_ACCOUNT_NOT_FOUND)
@@ -314,3 +325,11 @@ var (
 // ErrInvalidMaintenanceStart: a scheduled start must be in the future and
 // within models.MaxScheduleAheadDays.
 var ErrInvalidMaintenanceStart = errors.New(INVALID_MAINTENANCE_START)
+
+// ErrGiftCheckMemberNotFound: no member has that member number among the
+// members with a QR code.
+var ErrGiftCheckMemberNotFound = errors.New(GIFT_CHECK_NOT_FOUND)
+
+// ErrGiftCheckNotEligible: only regular and associate members whose ledger
+// account isn't closed can claim.
+var ErrGiftCheckNotEligible = errors.New(GIFT_CHECK_NOT_ELIGIBLE)

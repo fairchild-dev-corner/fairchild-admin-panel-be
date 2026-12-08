@@ -22,9 +22,10 @@ import (
 const notifyTimeout = 20 * time.Second
 
 type ClaimsService struct {
-	repo  interfaces.ClaimsRepositoryInterface
-	email messaging.EmailSender // nil = no approval emails
-	sms   messaging.SMSSender   // nil = no approval texts
+	repo   interfaces.ClaimsRepositoryInterface
+	email  messaging.EmailSender // nil = no approval emails
+	sms    messaging.SMSSender   // nil = no approval texts
+	photos PhotoFetcher          // nil = no claim photos
 }
 
 func NewClaimsService(repo interfaces.ClaimsRepositoryInterface, email messaging.EmailSender, sms messaging.SMSSender) *ClaimsService {

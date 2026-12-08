@@ -103,6 +103,20 @@ func (h *ClaimsHandler) handleGet(ctx *gin.Context) {
 	loggers.SuccessResponse(ctx, c)
 }
 
+// handlePhoto: GET /admin/account-claims/:id/photos/:kind - the selfie or the ID
+// photo the member uploaded (kind is "selfie" or "id"), streamed from the private
+// blob store so its URL and token never reach the browser.
+func (h *ClaimsHandler) handlePhoto(ctx *gin.Context) {
+	p, err := h.claimsService.Photo(ctx, ctx.Param("id"), ctx.Param("kind"))
+	if err != nil {
+		writeClaimError(ctx, err)
+		return
+	}
+	ctx.Header("Cache-Control", "private, no-store")
+	ctx.Header("X-Content-Type-Options", "nosniff")
+	ctx.Data(http.StatusOK, p.ContentType, p.Data)
+}
+
 // handleApprove: PUT /admin/account-claims/:id/approve
 func (h *ClaimsHandler) handleApprove(ctx *gin.Context) {
 	actor, ok := middlewares.ActorFromContext(ctx)
@@ -154,13 +168,15 @@ func (h *ClaimsHandler) handleDelete(ctx *gin.Context) {
 
 func writeClaimError(ctx *gin.Context, err error) {
 	switch {
-	case errors.Is(err, cc.ErrClaimNotFound):
+	case errors.Is(err, cc.ErrClaimNotFound), errors.Is(err, cc.ErrClaimPhotoNotFound):
 		loggers.GetCommonError(ctx, err.Error(), http.StatusNotFound)
 	case errors.Is(err, cc.ErrClaimAlreadyReviewed),
 		errors.Is(err, cc.ErrClaimStillPending),
 		errors.Is(err, cc.ErrClaimNoPortalAccount),
 		errors.Is(err, cc.ErrPortalEmailTaken):
 		loggers.GetCommonError(ctx, err.Error(), http.StatusConflict)
+	case errors.Is(err, cc.ErrClaimPhotoUnavailable):
+		loggers.GetCommonError(ctx, cc.CLAIM_PHOTO_UNAVAILABLE, http.StatusBadGateway)
 	case errors.Is(err, cc.ErrClaimInvalidContact):
 		loggers.GetCommonError(ctx, err.Error(), http.StatusBadRequest)
 	default:

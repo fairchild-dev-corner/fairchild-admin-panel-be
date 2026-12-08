@@ -15,6 +15,10 @@ type VotersRepositoryInterface interface {
 	Summary(ctx context.Context) (*models.MasterListSummary, error)
 	// Replaces the whole list and logs the upload.
 	ReplaceMasterList(ctx context.Context, fileName string, members []models.MasterListMember, byID int64, by string, audit *audit_models.AuditLog) error
+	// The election token list (`voter_token_list`), apart from the master list.
+	TokenListSummary(ctx context.Context) (*models.TokenListSummary, error)
+	// Replaces the whole token list and logs the upload.
+	ReplaceTokenList(ctx context.Context, fileName string, members []models.TokenListMember, byID int64, by string, audit *audit_models.AuditLog) error
 	// Members who can and can't vote (and all), matching search.
 	CountVoters(ctx context.Context, search string) (map[string]int, error)
 	ListVoters(ctx context.Context, q models.VoterListQuery) ([]models.Voter, error)

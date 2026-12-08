@@ -145,7 +145,10 @@ func (s *VotersService) CheckMasterList(ctx context.Context, fileName string, fi
 
 	check := &models.MasterListCheck{
 		FileName: filepath.Base(fileName), Rows: len(rows) + len(badCategory), Members: members, NotFound: notFound,
-		Duplicates: append(list.duplicates, duplicates...), Conflicts: append(list.conflicts, conflicts...),
+		// Non-nil so they encode as [] (a single-sheet upload leaves list.duplicates
+		// and list.conflicts nil, and the panel reads .length on both).
+		Duplicates:      append(append([]models.MasterListRow{}, list.duplicates...), duplicates...),
+		Conflicts:       append(append([]models.MasterListRow{}, list.conflicts...), conflicts...),
 		InvalidCategory: append([]models.MasterListRow{}, badCategory...), Blank: list.blank, CurrentCount: summary.Count,
 		Sheets: list.sheets,
 	}

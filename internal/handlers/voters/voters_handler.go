@@ -43,6 +43,9 @@ func (h *VotersHandler) RegisterRoutes(admin *gin.RouterGroup) {
 	admin.GET("/voters/stats", need(caps.ElectionControllerView), h.handleStats)
 	admin.POST("/voters/master-list/check", need(caps.MasterListManage), h.handleCheck)
 	admin.PUT("/voters/master-list", need(caps.MasterListManage), h.handleSave)
+	admin.GET("/voters/token-list", need(caps.ElectionControllerView, caps.ElectionMembersView, caps.MasterListView), h.handleTokenListSummary)
+	admin.POST("/voters/token-list/check", need(caps.MasterListManage), h.handleTokenListCheck)
+	admin.PUT("/voters/token-list", need(caps.MasterListManage), h.handleTokenListSave)
 	admin.PUT("/voters/:accountId/voting", need(caps.MasterListManage), h.handleSetVoting)
 	admin.GET("/voters/token-claims", need(caps.ElectionControllerView, caps.ElectionMembersView), h.handleTokenClaims)
 	admin.PUT("/voters/:accountId/token-claim", need(caps.MasterListManage), h.handleSetTokenClaim)
@@ -146,6 +149,59 @@ func (h *VotersHandler) handleSave(ctx *gin.Context) {
 		return
 	}
 	s, err := h.votersService.SaveMasterList(ctx, &req, actor)
+	if err != nil {
+		writeVoterError(ctx, err)
+		return
+	}
+	loggers.SuccessResponse(ctx, s)
+}
+
+// handleTokenListSummary: GET /admin/voters/token-list
+func (h *VotersHandler) handleTokenListSummary(ctx *gin.Context) {
+	s, err := h.votersService.TokenListSummary(ctx)
+	if err != nil {
+		writeVoterError(ctx, err)
+		return
+	}
+	loggers.SuccessResponse(ctx, s)
+}
+
+// handleTokenListCheck: POST /admin/voters/token-list/check (multipart, field
+// "file") - reads the token file and reports which members have a portal
+// account and what they're owed. Nothing is saved.
+func (h *VotersHandler) handleTokenListCheck(ctx *gin.Context) {
+	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, models.MaxMasterListBytes+(1<<20))
+	header, err := ctx.FormFile("file")
+	if err != nil {
+		loggers.GetCommonError(ctx, cc.MASTER_LIST_NO_FILE, http.StatusBadRequest)
+		return
+	}
+	file, err := header.Open()
+	if err != nil {
+		loggers.GetCommonError(ctx, cc.MASTER_LIST_NO_FILE, http.StatusBadRequest)
+		return
+	}
+	defer file.Close()
+
+	check, err := h.votersService.CheckTokenList(ctx, header.Filename, file)
+	if err != nil {
+		writeVoterError(ctx, err)
+		return
+	}
+	loggers.SuccessResponse(ctx, check)
+}
+
+// handleTokenListSave: PUT /admin/voters/token-list {fileName, members}
+func (h *VotersHandler) handleTokenListSave(ctx *gin.Context) {
+	actor, ok := middlewares.ActorFromContext(ctx)
+	if !ok {
+		return
+	}
+	var req models.SaveTokenListRequest
+	if !utils.ValidatePayload(ctx, &req) {
+		return
+	}
+	s, err := h.votersService.SaveTokenList(ctx, &req, actor)
 	if err != nil {
 		writeVoterError(ctx, err)
 		return

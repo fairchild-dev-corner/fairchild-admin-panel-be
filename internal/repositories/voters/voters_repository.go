@@ -98,17 +98,16 @@ func (r *VotersRepository) ReplaceMasterList(ctx context.Context, fileName strin
 		}
 		for start := 0; start < len(members); start += masterListChunk {
 			chunk := members[start:min(len(members), start+masterListChunk)]
-			args := make([]any, 0, len(chunk)*10)
+			args := make([]any, 0, len(chunk)*7)
 			for _, m := range chunk {
-				args = append(args, m.UserID, m.MemberNo, m.ListedName, m.Voting, m.Category, m.Delinquent, joinReasons(m.Reasons),
-					m.Attendance, m.Survey, m.LuckyPick)
+				args = append(args, m.UserID, m.MemberNo, m.ListedName, m.Voting, m.Category, m.Delinquent, joinReasons(m.Reasons))
 			}
+			// Tokens live in voter_token_list, not here.
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO voter_master_list
-				 (user_id, member_no, listed_name, is_voting, category, is_delinquent, ineligible_reasons,
-				  attendance_token, survey_token, lucky_pick_token)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`+
-					strings.Repeat(", (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", len(chunk)-1),
+				 (user_id, member_no, listed_name, is_voting, category, is_delinquent, ineligible_reasons)
+				 VALUES (?, ?, ?, ?, ?, ?, ?)`+
+					strings.Repeat(", (?, ?, ?, ?, ?, ?, ?)", len(chunk)-1),
 				args...); err != nil {
 				return err
 			}
@@ -122,6 +121,67 @@ func (r *VotersRepository) ReplaceMasterList(ctx context.Context, fileName strin
 		audit.Target = fileName
 		if audit.Target == "" {
 			audit.Target = "master list"
+		}
+		return audit_repo.InsertAuditLogTx(ctx, tx, audit)
+	})
+}
+
+// TokenListSummary describes the current token list and its last upload.
+func (r *VotersRepository) TokenListSummary(ctx context.Context) (*models.TokenListSummary, error) {
+	var s models.TokenListSummary
+	err := r.DB.QueryRowContext(ctx,
+		`SELECT COUNT(*), COALESCE(SUM(attendance_token + survey_token + lucky_pick_token), 0) FROM voter_token_list`,
+	).Scan(&s.Count, &s.Total)
+	if err != nil {
+		return nil, err
+	}
+
+	var at time.Time
+	err = r.DB.QueryRowContext(ctx,
+		`SELECT COALESCE(file_name, ''), uploaded_by_name, uploaded_at
+		 FROM voter_token_list_uploads ORDER BY id DESC LIMIT 1`,
+	).Scan(&s.FileName, &s.UploadedBy, &at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return &s, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	s.UploadedAt = at.UTC().Format(time.RFC3339)
+	return &s, nil
+}
+
+// ReplaceTokenList swaps the whole token list for members and logs the
+// upload. The master list (who can vote) isn't touched.
+func (r *VotersRepository) ReplaceTokenList(ctx context.Context, fileName string, members []models.TokenListMember, byID int64, by string, audit *audit_models.AuditLog) error {
+	return database.WithTx(ctx, r.DB, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM voter_token_list`); err != nil {
+			return err
+		}
+		for start := 0; start < len(members); start += masterListChunk {
+			chunk := members[start:min(len(members), start+masterListChunk)]
+			args := make([]any, 0, len(chunk)*6)
+			for _, m := range chunk {
+				args = append(args, m.UserID, m.MemberNo, m.ListedName, m.Attendance, m.Survey, m.LuckyPick)
+			}
+			if _, err := tx.ExecContext(ctx,
+				`INSERT INTO voter_token_list
+				 (user_id, member_no, listed_name, attendance_token, survey_token, lucky_pick_token)
+				 VALUES (?, ?, ?, ?, ?, ?)`+
+					strings.Repeat(", (?, ?, ?, ?, ?, ?)", len(chunk)-1),
+				args...); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO voter_token_list_uploads (file_name, member_count, uploaded_by_user_panel_id, uploaded_by_name)
+			 VALUES (?, ?, ?, ?)`,
+			utils.NullIfEmpty(fileName), len(members), byID, by); err != nil {
+			return err
+		}
+		audit.Target = fileName
+		if audit.Target == "" {
+			audit.Target = "token list"
 		}
 		return audit_repo.InsertAuditLogTx(ctx, tx, audit)
 	})
@@ -169,17 +229,18 @@ func (r *VotersRepository) SetVoting(ctx context.Context, userID int64, category
 // master list, plus listed members whose account has since been removed.
 // can_vote: on the list as voting, whatever the account's status (active,
 // inactive, suspended or pending review). token_total: their election
-// tokens, which only voting members get.
+// tokens from the token list, whether or not they can vote.
 const votersFrom = `(
 	SELECT COALESCE(TRIM(u.member_id), '') AS member_no,
 	       ` + accountName + ` AS name,
 	       u.id AS user_id, u.status AS account_status, m.id IS NOT NULL AS on_list,
 	       COALESCE(m.is_voting, FALSE) AS listed_voting,
 	       (m.id IS NOT NULL AND m.is_voting) AS can_vote,
-	       COALESCE(CASE WHEN m.is_voting THEN ` + tokenTotal + ` END, 0) AS token_total,
+	       COALESCE(` + tokenTotal + `, 0) AS token_total,
 	       COALESCE(m.category, '') AS category, COALESCE(m.ineligible_reasons, '') AS ineligible_reasons
 	FROM users u
 	LEFT JOIN voter_master_list m ON m.user_id = u.id
+	LEFT JOIN voter_token_list t ON t.user_id = u.id
 	WHERE ` + liveAccount + `
 	UNION ALL
 	SELECT m.member_no, m.listed_name, m.user_id, NULL, TRUE, m.is_voting, FALSE, 0,
@@ -276,8 +337,8 @@ func (r *VotersRepository) ListVoters(ctx context.Context, q models.VoterListQue
 	return voters, nil
 }
 
-// tokenTotal is a master list row's election tokens in pesos.
-const tokenTotal = `(m.attendance_token + m.survey_token + m.lucky_pick_token)`
+// tokenTotal is a token list row's (alias t) election tokens in pesos.
+const tokenTotal = `(t.attendance_token + t.survey_token + t.lucky_pick_token)`
 
 // claimsTableMissing: voter_token_claims is created by fairchild_be's
 // migrations. Until they've run, read it as having no claims rather than
@@ -319,20 +380,19 @@ func (r *VotersRepository) claimedUsers(ctx context.Context, year int, userIDs [
 }
 
 // SetTokenClaim records the member's election token claim for year with the
-// amounts on the master list (e.g. paid out at the branch), or removes it,
+// amounts on the token list (e.g. paid out at the branch), or removes it,
 // and audits it in the same transaction. Already in that state: nothing
 // changes and nothing is audited.
 func (r *VotersRepository) SetTokenClaim(ctx context.Context, userID int64, year int, claimed bool, audit *audit_models.AuditLog) error {
 	return database.WithTx(ctx, r.DB, func(tx *sql.Tx) error {
 		var memberNo string
-		var canVote bool
 		var tokens models.Tokens
 		err := tx.QueryRowContext(ctx,
-			`SELECT COALESCE(TRIM(u.member_id), ''), COALESCE(m.is_voting, FALSE),
-			        COALESCE(m.attendance_token, 0), COALESCE(m.survey_token, 0), COALESCE(m.lucky_pick_token, 0)
-			 FROM users u LEFT JOIN voter_master_list m ON m.user_id = u.id
+			`SELECT COALESCE(TRIM(u.member_id), ''),
+			        COALESCE(t.attendance_token, 0), COALESCE(t.survey_token, 0), COALESCE(t.lucky_pick_token, 0)
+			 FROM users u LEFT JOIN voter_token_list t ON t.user_id = u.id
 			 WHERE u.id = ? AND `+liveAccount,
-			userID).Scan(&memberNo, &canVote, &tokens.Attendance, &tokens.Survey, &tokens.LuckyPick)
+			userID).Scan(&memberNo, &tokens.Attendance, &tokens.Survey, &tokens.LuckyPick)
 		if errors.Is(err, sql.ErrNoRows) {
 			return cc.ErrPortalMemberNotFound
 		}
@@ -342,12 +402,9 @@ func (r *VotersRepository) SetTokenClaim(ctx context.Context, userID int64, year
 
 		var res sql.Result
 		if claimed {
-			// Tokens are for voting members only, as on the portal.
-			if !canVote {
-				return &cc.MasterListInputError{Msg: "Only voting members can claim election tokens"}
-			}
+			// Tokens depend only on the token list, not on voting.
 			if tokens.Attendance+tokens.Survey+tokens.LuckyPick <= 0 {
-				return &cc.MasterListInputError{Msg: "This member has no election tokens on the master list"}
+				return &cc.MasterListInputError{Msg: "This member has no election tokens on the token list"}
 			}
 			res, err = tx.ExecContext(ctx,
 				`INSERT IGNORE INTO voter_token_claims (user_id, claim_year, attendance_amount, survey_amount, lucky_pick_amount)

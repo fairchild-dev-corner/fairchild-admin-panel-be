@@ -128,6 +128,57 @@ type MasterListSummary struct {
 	UploadedBy string `json:"uploadedBy,omitempty"`
 }
 
+// TokenListMember is a token list row matched to a portal account.
+type TokenListMember struct {
+	MemberNo    string `json:"memberNo"`
+	ListedName  string `json:"listedName,omitempty"`
+	AccountName string `json:"accountName"`
+	Status      string `json:"status"`
+	Tokens
+	UserID int64 `json:"-"`
+}
+
+// TokenListCheck is POST /admin/voters/token-list/check: what the uploaded
+// token file holds, before anything is saved. Members are the rows to save;
+// NotFound have no portal account and are left out. It never changes who can
+// vote; the Category column, if the file has one, is ignored.
+type TokenListCheck struct {
+	FileName   string            `json:"fileName"`
+	Rows       int               `json:"rows"`
+	Members    []TokenListMember `json:"members"`
+	NotFound   []MasterListRow   `json:"notFound"`
+	Duplicates []MasterListRow   `json:"duplicates"`
+	// Rows with no member ID.
+	Blank int `json:"blank"`
+	// Rows with no token amount at all (kept, they receive nothing).
+	NoTokens int `json:"noTokens"`
+	// What the members to save are owed, in pesos.
+	Attendance float64 `json:"attendance"`
+	Survey     float64 `json:"survey"`
+	LuckyPick  float64 `json:"luckyPick"`
+	Total      float64 `json:"total"`
+	// The list this upload would replace.
+	CurrentCount int `json:"currentCount"`
+}
+
+// SaveTokenListRequest is the body of PUT /admin/voters/token-list: the
+// members the check found, confirmed by the admin. They're matched to portal
+// accounts again; ones that no longer match are left out.
+type SaveTokenListRequest struct {
+	FileName string          `json:"fileName"`
+	Members  []MasterListRow `json:"members"`
+}
+
+// TokenListSummary is GET /admin/voters/token-list: the current token list
+// and its last upload (empty fields when nothing has been uploaded).
+type TokenListSummary struct {
+	Count      int     `json:"count"`
+	Total      float64 `json:"total"`
+	FileName   string  `json:"fileName,omitempty"`
+	UploadedAt string  `json:"uploadedAt,omitempty"`
+	UploadedBy string  `json:"uploadedBy,omitempty"`
+}
+
 // Voter statuses on the Members List page: voting (eligible) and non-voting
 // (ineligible); "all" lists both.
 const (

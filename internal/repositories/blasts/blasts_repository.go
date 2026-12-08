@@ -160,6 +160,7 @@ func (r *BlastsRepository) Recipients(ctx context.Context, blastID int64, status
 func (r *BlastsRepository) Create(ctx context.Context, b *models.Blast, createdByID int64, recipients []models.NewRecipient, audit *audit_models.AuditLog) (int64, error) {
 	var id int64
 	err := database.WithTx(ctx, r.DB, func(tx *sql.Tx) error {
+
 		res, err := tx.ExecContext(ctx,
 			`INSERT INTO message_blasts (channel, subject, email_body, sms_body, audience_statuses, audience_branches,
 			                             audience_groups, audience_picked, test_mode, created_by_user_panel_id, created_by_name)
@@ -169,6 +170,7 @@ func (r *BlastsRepository) Create(ctx context.Context, b *models.Blast, createdB
 			strings.Join(b.Audience.Groups, ","), b.Audience.Picked,
 			b.TestMode, createdByID, b.CreatedBy,
 		)
+
 		if err != nil {
 			return err
 		}

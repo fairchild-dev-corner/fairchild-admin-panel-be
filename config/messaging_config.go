@@ -40,6 +40,7 @@ func GetMessagingConfig(env string) *models.MessagingConfig {
 			SenderName: strings.TrimSpace(Envs.MoviderSenderName),
 		}
 	}
+	conf.BlobToken = strings.TrimSpace(Envs.BlobReadWriteToken)
 	if key := strings.TrimSpace(Envs.OpenAIAPIKey); key != "" {
 		conf.Composer = &models.ComposerConfig{APIKey: key, Model: strings.TrimSpace(Envs.BlastComposerModel)}
 	}

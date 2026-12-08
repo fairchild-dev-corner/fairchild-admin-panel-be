@@ -14,6 +14,7 @@ import (
 	claims_handler "fairchild-admin-panel-be/internal/handlers/claims"
 	contact_handler "fairchild-admin-panel-be/internal/handlers/contact"
 	dashboard_handler "fairchild-admin-panel-be/internal/handlers/dashboard"
+	giftchecks_handler "fairchild-admin-panel-be/internal/handlers/giftchecks"
 	health_handler "fairchild-admin-panel-be/internal/handlers/health"
 	locks_handler "fairchild-admin-panel-be/internal/handlers/locks"
 	members_handler "fairchild-admin-panel-be/internal/handlers/members"
@@ -33,6 +34,7 @@ import (
 	claims_repo "fairchild-admin-panel-be/internal/repositories/claims"
 	contact_repo "fairchild-admin-panel-be/internal/repositories/contact"
 	dashboard_repo "fairchild-admin-panel-be/internal/repositories/dashboard"
+	giftchecks_repo "fairchild-admin-panel-be/internal/repositories/giftchecks"
 	locks_repo "fairchild-admin-panel-be/internal/repositories/locks"
 	members_repo "fairchild-admin-panel-be/internal/repositories/members"
 	metrics_repo "fairchild-admin-panel-be/internal/repositories/metrics"
@@ -51,6 +53,7 @@ import (
 	composer_service "fairchild-admin-panel-be/internal/services/composer"
 	contact_service "fairchild-admin-panel-be/internal/services/contact"
 	dashboard_service "fairchild-admin-panel-be/internal/services/dashboard"
+	giftchecks_service "fairchild-admin-panel-be/internal/services/giftchecks"
 	health_service "fairchild-admin-panel-be/internal/services/health"
 	locks_service "fairchild-admin-panel-be/internal/services/locks"
 	members_service "fairchild-admin-panel-be/internal/services/members"
@@ -167,7 +170,8 @@ func (s *APIServer) Run() {
 	// email/mobile onto the matching portal account + tell the member by
 	// email and text, reject)
 	claimsRepo := claims_repo.NewClaimsRepository(s.mysqlDB)
-	claimsService := claims_service.NewClaimsService(claimsRepo, emailSender, smsSender)
+	claimsService := claims_service.NewClaimsService(claimsRepo, emailSender, smsSender).
+		WithPhotos(claims_service.NewBlobPhotos(s.messagingConf.BlobToken))
 	claims_handler.NewHandler(claimsService).RegisterRoutes(admin)
 
 	// locked accounts: repo -> service -> handler (fairchild_be
@@ -201,6 +205,13 @@ func (s *APIServer) Run() {
 	votersRepo := voters_repo.NewVotersRepository(s.mysqlDB)
 	votersService := voters_service.NewVotersService(votersRepo, authService, portalService)
 	voters_handler.NewHandler(votersService).RegisterRoutes(admin)
+
+	// gift checks: repo -> service -> handler (`gift_check_claims`; members =
+	// the old portal's `member_qr_code` joined with fairchild_be `users`;
+	// regular/associate type from the portal ledger index)
+	giftChecksRepo := giftchecks_repo.NewGiftChecksRepository(s.mysqlDB)
+	giftChecksService := giftchecks_service.NewGiftChecksService(giftChecksRepo, portalService, ledgerMembersRepo, authService)
+	giftchecks_handler.NewHandler(giftChecksService).RegisterRoutes(admin)
 
 	// site: repo -> service -> handler (maintenance mode, admin + public)
 	siteRepo := site_repo.NewSiteRepository(s.mysqlDB)

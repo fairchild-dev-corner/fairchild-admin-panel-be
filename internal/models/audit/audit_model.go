@@ -61,3 +61,7 @@ type ElectionAuditPage struct {
 	PageSize int             `json:"pageSize"`
 	Actions  []string        `json:"actions"`
 }
+
+// GiftCheckAuditPage is GET /admin/gift-checks/audit-log, matching
+// GiftCheckAuditPage in the panel. Actions are the filter's choices.
+type GiftCheckAuditPage = ElectionAuditPage

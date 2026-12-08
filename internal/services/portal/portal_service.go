@@ -321,3 +321,9 @@ func (s *PortalService) Remove(ctx context.Context, rawID string, actor audit_mo
 	}
 	return s.repo.Remove(ctx, id, actor.Log(cc.AUDIT_REMOVED_PORTAL_ACCOUNT, portal_repo.FormatPortalID(id)))
 }
+
+// LedgerIndex is the member-number index of the branch ledgers (cached for
+// ledgerIndexTTL), for features that match their members against the ledgers.
+func (s *PortalService) LedgerIndex(ctx context.Context) (map[string][]models.LedgerLink, error) {
+	return s.ledgerIndex(ctx)
+}

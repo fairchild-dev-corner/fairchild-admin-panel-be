@@ -80,6 +80,9 @@ type MessagingConfig struct {
 	Blast   BlastConfig
 	// nil when OPENAI_API_KEY isn't set.
 	Composer *ComposerConfig
+	// Read-write token of the private Vercel Blob store holding claim photos
+	// (BLOB_READ_WRITE_TOKEN); empty = claim photos can't be shown.
+	BlobToken string
 }
 
 // ComposerConfig is FYRO AI Composer's OpenAI API key and model (empty =

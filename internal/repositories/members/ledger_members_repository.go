@@ -334,3 +334,54 @@ func ledgerDate(t sql.NullTime) string {
 	}
 	return t.Time.Format(time.DateOnly)
 }
+
+// namesChunk keeps each IN (...) lookup well under the placeholder limit.
+const namesChunk = 1000
+
+// NamesByMemberNos returns the full name ("First Middle Last Suffix") of each
+// member number (client.OldClientID) on one branch ledger. Closed accounts
+// are included, so a closed member is still named. When a member number is on
+// the ledger twice the lower client id wins. One query per chunk of numbers.
+func (r *LedgerMembersRepository) NamesByMemberNos(ctx context.Context, branch string, memberNos []string) (map[string]string, error) {
+	names := make(map[string]string, len(memberNos))
+	if len(memberNos) == 0 {
+		return names, nil
+	}
+	db, err := r.db(branch)
+	if err != nil {
+		return nil, err
+	}
+
+	for from := 0; from < len(memberNos); from += namesChunk {
+		chunk := memberNos[from:min(len(memberNos), from+namesChunk)]
+		args := make([]any, 0, len(chunk)+1)
+		args = append(args, ledgerBranchCodes[branch])
+		for _, no := range chunk {
+			args = append(args, no)
+		}
+		rows, err := db.QueryContext(ctx,
+			`SELECT TRIM(c.OldClientID), `+ledgerFirstName+`, COALESCE(TRIM(c.MName), ''), `+ledgerLastName+`, COALESCE(TRIM(c.SName), '')
+			 FROM client c
+			 WHERE c.ClientIDBrCode = ? AND c.ClientID > 0 AND TRIM(c.OldClientID) IN (?`+strings.Repeat(", ?", len(chunk)-1)+`)
+			 ORDER BY c.ClientID DESC`,
+			args...)
+		if err != nil {
+			return nil, fmt.Errorf("load %s ledger names: %w", branch, err)
+		}
+		for rows.Next() {
+			var no, first, middle, last, suffix string
+			if err := rows.Scan(&no, &first, &middle, &last, &suffix); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			// Newest first, so the lowest client id is written last and wins.
+			names[no] = strings.Join(strings.Fields(strings.Join([]string{first, middle, last, suffix}, " ")), " ")
+		}
+		err = rows.Err()
+		rows.Close()
+		if err != nil {
+			return nil, err
+		}
+	}
+	return names, nil
+}

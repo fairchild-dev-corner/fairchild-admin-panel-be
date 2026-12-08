@@ -73,6 +73,10 @@ type Config struct {
 
 	// FYRO AI Composer (Marketing Campaign page) drafts blasts with OpenAI.
 	// An unset OPENAI_API_KEY turns it off.
+	// Vercel Blob read-write token of the private store fairchild-fe uploads claim
+	// selfies and ID photos to. Unset = the Claim Accounts page shows no photos.
+	BlobReadWriteToken string
+
 	OpenAIAPIKey       string
 	BlastComposerModel string
 }
@@ -138,6 +142,8 @@ func initConfig() Config {
 		BlastTestRecipients:  getEnv("BLAST_TEST_RECIPIENTS", ""),
 		BlastEmailsPerMinute: getEnv("BLAST_EMAILS_PER_MINUTE", "30"),
 		BlastSMSPerMinute:    getEnv("BLAST_SMS_PER_MINUTE", "60"),
+
+		BlobReadWriteToken: getEnv("BLOB_READ_WRITE_TOKEN", ""),
 
 		OpenAIAPIKey:       getEnv("OPENAI_API_KEY", ""),
 		BlastComposerModel: getEnv("BLAST_COMPOSER_MODEL", ""),

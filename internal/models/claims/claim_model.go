@@ -24,18 +24,25 @@ type ClaimAccount struct {
 // Claim Account form by a member with no usable email/mobile on file.
 // SubmittedAt and ReviewedAt are RFC 3339.
 type ClaimRequest struct {
-	ID                   string        `json:"id"`
-	MemberNo             string        `json:"memberNo"`
-	FullName             string        `json:"fullName"`
-	ProposedEmail        string        `json:"proposedEmail,omitempty"`
-	ProposedMobileNumber string        `json:"proposedMobileNumber,omitempty"`
-	Message              string        `json:"message,omitempty"`
-	Status               string        `json:"status"`
-	RejectionReason      string        `json:"rejectionReason,omitempty"`
-	SubmittedAt          string        `json:"submittedAt"`
-	ReviewedAt           string        `json:"reviewedAt,omitempty"`
-	ReviewedBy           string        `json:"reviewedBy,omitempty"`
-	Account              *ClaimAccount `json:"account,omitempty"`
+	ID                   string `json:"id"`
+	MemberNo             string `json:"memberNo"`
+	FullName             string `json:"fullName"`
+	ProposedEmail        string `json:"proposedEmail,omitempty"`
+	ProposedMobileNumber string `json:"proposedMobileNumber,omitempty"`
+	Message              string `json:"message,omitempty"`
+	Status               string `json:"status"`
+	RejectionReason      string `json:"rejectionReason,omitempty"`
+	SubmittedAt          string `json:"submittedAt"`
+	ReviewedAt           string `json:"reviewedAt,omitempty"`
+	ReviewedBy           string `json:"reviewedBy,omitempty"`
+	// The selfie and ID photo the member uploaded, in the private blob store. The
+	// URLs never leave the server: the panel loads them through
+	// GET /admin/account-claims/:id/photos/:kind.
+	HasSelfie  bool          `json:"hasSelfie"`
+	HasIDPhoto bool          `json:"hasIdPhoto"`
+	SelfieURL  string        `json:"-"`
+	IDPhotoURL string        `json:"-"`
+	Account    *ClaimAccount `json:"account,omitempty"`
 }
 
 // ClaimListQuery is GET /admin/account-claims?status=&q=&page=&pageSize=.

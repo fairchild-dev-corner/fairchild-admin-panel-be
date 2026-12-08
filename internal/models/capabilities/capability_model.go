@@ -29,6 +29,15 @@ const (
 	LocksView   = "locks.view"
 	LocksUnlock = "locks.unlock"
 
+	GiftChecksView       = "giftchecks.view"
+	GiftChecksClaim      = "giftchecks.claim"
+	GiftChecksUndo       = "giftchecks.undo"
+	GiftChecksController = "giftchecks.controller.view"
+	GiftChecksReset      = "giftchecks.reset"
+	GiftChecksControl    = "giftchecks.control"
+	GiftChecksListView   = "giftchecks.list.view"
+	GiftChecksListManage = "giftchecks.list.manage"
+
 	ContactView  = "contact.view"
 	ContactReply = "contact.reply"
 
@@ -93,6 +102,15 @@ var Catalog = []Capability{
 
 	{LocksView, "Membership", "Locked Accounts", "View page", "See members locked out after failed sign-ins.", true, staff},
 	{LocksUnlock, "Membership", "Locked Accounts", "Unlock", "Let a locked member sign in again straight away.", false, supervisor},
+
+	{GiftChecksView, "Membership", "Gift Checks", "View page", "See which members can claim a gift check and who already has.", true, staff},
+	{GiftChecksClaim, "Membership", "Gift Checks", "Claim", "Mark a member's gift check claimed, by scanning their ID's QR code or by hand.", false, staff},
+	{GiftChecksUndo, "Membership", "Gift Checks", "Undo a claim", "Remove a claim marked by mistake so the member can claim again.", false, supervisor},
+	{GiftChecksController, "Membership", "Gift Check Controller", "View page", "See how many gift checks are claimed and who claimed, undid or was blocked, and when.", true, manager},
+	{GiftChecksReset, "Membership", "Gift Check Controller", "Reset all claims", "Clear every gift check claim back to not yet claimed, after the gift check period ends.", false, byHand},
+	{GiftChecksControl, "Membership", "Gift Check Controller", "Turn the gift check period on or off", "Show or hide \"Claim your Gift Check\" on every member's dashboard.", false, byHand},
+	{GiftChecksListView, "Membership", "GC List", "View page", "See who is on the gift check list and when it was last uploaded.", true, manager},
+	{GiftChecksListManage, "Membership", "GC List", "Upload", "Upload the Excel file of members who can receive a gift check, replacing the current list.", false, manager},
 
 	{ContactView, "Membership", "Contact Messages", "View page", "Read messages sent from the website's contact form.", true, staff},
 	{ContactReply, "Membership", "Contact Messages", "Reply", "Reply to the sender by email or text.", false, supervisor},

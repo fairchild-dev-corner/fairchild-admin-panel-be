@@ -49,7 +49,8 @@ SELECT c.id, c.member_id, COALESCE(c.full_name, ''), COALESCE(c.proposed_email, 
        COALESCE(c.rejection_reason, ''), c.created_at, c.reviewed_at,
        u.id, COALESCE(u.first_name, ''), COALESCE(u.last_name, ''), COALESCE(u.middle_name, ''),
        COALESCE(u.suffix, ''), COALESCE(u.email, ''), u.email_verified_at IS NOT NULL,
-       COALESCE(u.mobile_number, ''), COALESCE(u.status, '')` + claimFrom
+       COALESCE(u.mobile_number, ''), COALESCE(u.status, ''),
+       COALESCE(c.selfie_url, ''), COALESCE(c.id_photo_url, '')` + claimFrom
 
 func FormatClaimID(id int64) string {
 	return app_models.FormatID(cc.ACCOUNT_CLAIM_ID_PREFIX, id)
@@ -70,11 +71,13 @@ func scanClaim(row interface{ Scan(...any) error }) (*models.ClaimRequest, error
 		&accountID, &a.FirstName, &a.LastName, &a.MiddleName,
 		&a.Suffix, &a.Email, &a.EmailVerified,
 		&a.MobileNumber, &a.Status,
+		&c.SelfieURL, &c.IDPhotoURL,
 	); err != nil {
 		return nil, err
 	}
 
 	c.ID = FormatClaimID(id)
+	c.HasSelfie, c.HasIDPhoto = c.SelfieURL != "", c.IDPhotoURL != ""
 	c.SubmittedAt = submitted.UTC().Format(time.RFC3339)
 	if reviewed.Valid {
 		c.ReviewedAt = reviewed.Time.UTC().Format(time.RFC3339)
@@ -113,9 +116,11 @@ func (r *ClaimsRepository) CountByStatus(ctx context.Context, q models.ClaimList
 	defer rows.Close()
 
 	counts := make(map[string]int, len(models.Statuses))
+
 	for _, s := range models.Statuses {
 		counts[s] = 0
 	}
+
 	for rows.Next() {
 		var status string
 		var n int

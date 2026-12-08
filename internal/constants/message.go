@@ -31,6 +31,7 @@ const (
 	AUDIT_DELETED_BLAST                   = "Deleted SMS/email blast"
 	AUDIT_DELETED_ALL_BLASTS              = "Deleted all finished SMS/email blasts"
 	AUDIT_UPLOADED_MASTER_LIST            = "Uploaded voters' master list"
+	AUDIT_UPLOADED_TOKEN_LIST             = "Uploaded election token list"
 	AUDIT_TURNED_ELECTION_ON              = "Turned election on"
 	AUDIT_TURNED_ELECTION_OFF             = "Turned election off"
 	AUDIT_RESET_MASTER_LIST               = "Reset voters' master list (everyone non-voting)"
@@ -53,7 +54,31 @@ const (
 	AUDIT_CHANGED_PANEL_USER_ROLE         = "Changed panel user role"
 	AUDIT_SUSPENDED_PANEL_USER            = "Suspended panel user"
 	AUDIT_REACTIVATED_PANEL_USER          = "Reactivated panel user"
+	AUDIT_CLAIMED_GIFT_CHECK              = "Claimed gift check"
+	AUDIT_CLAIMED_GIFT_CHECK_BY_SCAN      = "Claimed gift check by QR scan"
+	AUDIT_UNDID_GIFT_CHECK_CLAIM          = "Undid gift check claim"
+	AUDIT_BLOCKED_GIFT_CHECK_CLAIM        = "Blocked gift check claim"
+	AUDIT_RESET_GIFT_CHECK_CLAIMS         = "Reset gift check claims"
+	AUDIT_VIEWED_GIFT_CHECK_QR            = "Viewed gift check QR code"
+	AUDIT_TURNED_GIFT_CHECK_ON            = "Turned gift check period on"
+	AUDIT_TURNED_GIFT_CHECK_OFF           = "Turned gift check period off"
+	AUDIT_UPLOADED_GIFT_CHECK_LIST        = "Uploaded gift check list"
 )
+
+// GiftCheckAuditActions are the audit actions written from the Gift Checks
+// page; Membership > Gift Check Controller lists only these. Add a new gift
+// check action here too.
+var GiftCheckAuditActions = []string{
+	AUDIT_CLAIMED_GIFT_CHECK,
+	AUDIT_CLAIMED_GIFT_CHECK_BY_SCAN,
+	AUDIT_UNDID_GIFT_CHECK_CLAIM,
+	AUDIT_BLOCKED_GIFT_CHECK_CLAIM,
+	AUDIT_RESET_GIFT_CHECK_CLAIMS,
+	AUDIT_VIEWED_GIFT_CHECK_QR,
+	AUDIT_TURNED_GIFT_CHECK_ON,
+	AUDIT_TURNED_GIFT_CHECK_OFF,
+	AUDIT_UPLOADED_GIFT_CHECK_LIST,
+}
 
 // ElectionAuditActions are the audit actions written from the Election
 // pages; Election > Audit Log lists only these. Add a new election action
@@ -62,6 +87,7 @@ var ElectionAuditActions = []string{
 	AUDIT_TURNED_ELECTION_ON,
 	AUDIT_TURNED_ELECTION_OFF,
 	AUDIT_UPLOADED_MASTER_LIST,
+	AUDIT_UPLOADED_TOKEN_LIST,
 	AUDIT_RESET_MASTER_LIST,
 	AUDIT_SET_MEMBER_VOTING,
 	AUDIT_SET_MEMBER_NON_VOTING,
