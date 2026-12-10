@@ -65,3 +65,56 @@ func (h *GiftChecksHandler) handleListSave(ctx *gin.Context) {
 	}
 	loggers.SuccessResponse(ctx, s)
 }
+
+// handleRFIDSummary: GET /admin/gift-checks/rfid
+func (h *GiftChecksHandler) handleRFIDSummary(ctx *gin.Context) {
+	s, err := h.service.RFIDSummary(ctx)
+	if err != nil {
+		writeError(ctx, err)
+		return
+	}
+	loggers.SuccessResponse(ctx, s)
+}
+
+// handleRFIDCheck: POST /admin/gift-checks/rfid/check (multipart, field
+// "file") - reads the RFID card file and reports what's on it. Nothing is saved.
+func (h *GiftChecksHandler) handleRFIDCheck(ctx *gin.Context) {
+	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, models.MaxRFIDBytes+(1<<20))
+	header, err := ctx.FormFile("file")
+	if err != nil {
+		loggers.GetCommonError(ctx, cc.MASTER_LIST_NO_FILE, http.StatusBadRequest)
+		return
+	}
+	file, err := header.Open()
+	if err != nil {
+		loggers.GetCommonError(ctx, cc.MASTER_LIST_NO_FILE, http.StatusBadRequest)
+		return
+	}
+	defer file.Close()
+
+	check, err := h.service.CheckRFID(ctx, header.Filename, file)
+	if err != nil {
+		writeError(ctx, err)
+		return
+	}
+	loggers.SuccessResponse(ctx, check)
+}
+
+// handleRFIDSave: PUT /admin/gift-checks/rfid {fileName, cards} - replaces the
+// RFID card list with the confirmed cards.
+func (h *GiftChecksHandler) handleRFIDSave(ctx *gin.Context) {
+	actor, ok := middlewares.ActorFromContext(ctx)
+	if !ok {
+		return
+	}
+	var req models.SaveRFIDRequest
+	if !utils.ValidatePayload(ctx, &req) {
+		return
+	}
+	s, err := h.service.SaveRFID(ctx, &req, actor)
+	if err != nil {
+		writeError(ctx, err)
+		return
+	}
+	loggers.SuccessResponse(ctx, s)
+}

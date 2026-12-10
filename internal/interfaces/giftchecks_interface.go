@@ -13,6 +13,7 @@ import (
 // `users` (read only) for names.
 type GiftChecksRepositoryInterface interface {
 	GiftCheckListRepositoryInterface
+	GiftCheckRFIDRepositoryInterface
 
 	// Every member with a QR code whose member number or portal account name
 	// contains search (all of them when empty), by member number.
@@ -67,4 +68,19 @@ type GiftCheckListRepositoryInterface interface {
 	ListSummary(ctx context.Context) (*models.ListSummary, error)
 	// Swaps the whole list for members and logs the upload, in one transaction.
 	ReplaceList(ctx context.Context, fileName string, keys []string, members []models.ListEntry, byID int64, by string, audit *audit_models.AuditLog) error
+}
+
+// GiftCheckRFIDRepositoryInterface is the RFID card list (`member_rfid_cards`,
+// uploaded from an Excel file): which card is whose. It is part of the gift
+// checks repository.
+type GiftCheckRFIDRepositoryInterface interface {
+	// The member whose card number is one of cards (digits) or whose card
+	// bytes are one of hexes (upper case hex, no spaces), or nil, nil. The
+	// member needn't have a QR code.
+	FindMemberByRFID(ctx context.Context, cards, hexes []string) (*models.QRMember, error)
+	RFIDSummary(ctx context.Context) (*models.RFIDSummary, error)
+	// Each member number's company id (the file's Empno), for those that have one.
+	RFIDCompanyIDs(ctx context.Context) (map[string]string, error)
+	// Swaps every card for cards and logs the upload, in one transaction.
+	ReplaceRFID(ctx context.Context, fileName string, cards []models.RFIDEntry, byID int64, by string, audit *audit_models.AuditLog) error
 }

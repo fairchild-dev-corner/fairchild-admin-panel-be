@@ -78,6 +78,8 @@ type GiftCheckMember struct {
 	ClaimMethod      string     `json:"claimMethod,omitempty"`
 	// NoQR: the member has no QR code (see TabNoQR), so they are not on the QR list.
 	NoQR bool `json:"noQR,omitempty"`
+	// The company (employee) id from the RFID card list, when the member is on it.
+	CompanyID string `json:"companyId,omitempty"`
 }
 
 // TabCounts count the members matching the search, per tab.

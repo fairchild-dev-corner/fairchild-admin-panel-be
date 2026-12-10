@@ -63,6 +63,8 @@ const (
 	AUDIT_TURNED_GIFT_CHECK_ON            = "Turned gift check period on"
 	AUDIT_TURNED_GIFT_CHECK_OFF           = "Turned gift check period off"
 	AUDIT_UPLOADED_GIFT_CHECK_LIST        = "Uploaded gift check list"
+	AUDIT_CLAIMED_GIFT_CHECK_BY_RFID      = "Claimed gift check by RFID scan"
+	AUDIT_UPLOADED_RFID_CARDS             = "Uploaded RFID card list"
 )
 
 // GiftCheckAuditActions are the audit actions written from the Gift Checks
@@ -78,6 +80,8 @@ var GiftCheckAuditActions = []string{
 	AUDIT_TURNED_GIFT_CHECK_ON,
 	AUDIT_TURNED_GIFT_CHECK_OFF,
 	AUDIT_UPLOADED_GIFT_CHECK_LIST,
+	AUDIT_CLAIMED_GIFT_CHECK_BY_RFID,
+	AUDIT_UPLOADED_RFID_CARDS,
 }
 
 // ElectionAuditActions are the audit actions written from the Election

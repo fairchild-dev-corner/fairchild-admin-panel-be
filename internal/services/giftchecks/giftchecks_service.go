@@ -59,12 +59,12 @@ func (s *GiftChecksService) Reset(ctx context.Context, req *models.ResetRequest,
 // that the scanner works before the line starts. The outcome is "found" or
 // "unknown_code"; the member shows whether they can claim and have claimed.
 func (s *GiftChecksService) Lookup(ctx context.Context, code string) (*models.ScanResult, error) {
-	m, err := s.repo.FindMemberByCodes(ctx, codeCandidates(code))
+	m, _, err := s.findScanned(ctx, code)
 	if err != nil {
 		return nil, err
 	}
 	if m == nil {
-		return &models.ScanResult{Outcome: models.OutcomeUnknownCode, Message: "This QR code isn't on any member's ID."}, nil
+		return &models.ScanResult{Outcome: models.OutcomeUnknownCode, Message: unknownCodeMessage}, nil
 	}
 	index, err := s.index.LedgerIndex(ctx)
 	if err != nil {
@@ -228,6 +228,7 @@ func (s *GiftChecksService) List(ctx context.Context, q models.GiftCheckListQuer
 		named[i] = &page.Items[i]
 	}
 	s.fillNames(ctx, named)
+	s.fillCompanyIDs(ctx, named)
 	return page, nil
 }
 
@@ -249,6 +250,15 @@ func (s *GiftChecksService) withoutQR(ctx context.Context, index map[string][]po
 
 	needle := strings.ToLower(search)
 	var rows []models.GiftCheckMember
+	// The company id is searchable too.
+	var companies map[string]string
+	if needle != "" {
+		companies, _ = s.companyIDs(ctx)
+	}
+	matches := func(no, name string) bool {
+		return needle == "" || strings.Contains(strings.ToLower(no), needle) || strings.Contains(strings.ToLower(name), needle) ||
+			strings.Contains(strings.ToLower(companies[listKey(no)]), needle)
+	}
 
 	// With a GC list, the members on it who have no QR code - whether or not
 	// the ledger knows them.
@@ -261,7 +271,7 @@ func (s *GiftChecksService) withoutQR(ctx context.Context, index map[string][]po
 			if have[key] {
 				continue
 			}
-			if needle != "" && !strings.Contains(strings.ToLower(e.MemberNo), needle) && !strings.Contains(strings.ToLower(e.Name), needle) {
+			if !matches(e.MemberNo, e.Name) {
 				continue
 			}
 			link, _, _ := eligibility(byKey[key], "")
@@ -278,7 +288,7 @@ func (s *GiftChecksService) withoutQR(ctx context.Context, index map[string][]po
 		if no == "" || have[listKey(no)] {
 			continue
 		}
-		if needle != "" && !strings.Contains(strings.ToLower(no), needle) {
+		if !matches(no, "") {
 			continue
 		}
 		link, eligible, _ := eligibility(links, "")
@@ -354,6 +364,21 @@ func codeCandidates(raw string) []string {
 	return out
 }
 
+const unknownCodeMessage = "This code isn't on any member's ID or RFID card."
+
+// findScanned finds the member a scanned value belongs to: an RFID card (the
+// card number or its bytes, see rfidCandidates), else the QR code on their ID.
+// viaRFID says which one matched.
+func (s *GiftChecksService) findScanned(ctx context.Context, code string) (m *models.QRMember, viaRFID bool, err error) {
+	if cards, hexes := rfidCandidates(code); len(cards)+len(hexes) > 0 {
+		if m, err = s.repo.FindMemberByRFID(ctx, cards, hexes); err != nil || m != nil {
+			return m, m != nil, err
+		}
+	}
+	m, err = s.repo.FindMemberByCodes(ctx, codeCandidates(code))
+	return m, false, err
+}
+
 // targetOf is what an audit entry shows for a member: number and name.
 func targetOf(memberNo, name string) string {
 	if name == "" {
@@ -374,19 +399,23 @@ type claimOutcome struct {
 // outcome says what happened; refused scans (already claimed, not eligible,
 // unknown code) are audited too, so repeated attempts show in the log.
 func (s *GiftChecksService) Scan(ctx context.Context, code string, actor audit_models.Actor) (*models.ScanResult, error) {
-	m, err := s.repo.FindMemberByCodes(ctx, codeCandidates(code))
+	m, viaRFID, err := s.findScanned(ctx, code)
 	if err != nil {
 		return nil, err
 	}
 	if m == nil {
 		shown := utils.Truncate(strings.TrimSpace(code), 60)
-		if err := s.repo.RecordAudit(ctx, actor.Log(cc.AUDIT_BLOCKED_GIFT_CHECK_CLAIM, "Unknown QR code "+shown)); err != nil {
+		if err := s.repo.RecordAudit(ctx, actor.Log(cc.AUDIT_BLOCKED_GIFT_CHECK_CLAIM, "Unknown QR or RFID code "+shown)); err != nil {
 			return nil, err
 		}
-		return &models.ScanResult{Outcome: models.OutcomeUnknownCode, Message: "This QR code isn't on any member's ID."}, nil
+		return &models.ScanResult{Outcome: models.OutcomeUnknownCode, Message: unknownCodeMessage}, nil
 	}
 
-	out, err := s.claim(ctx, *m, models.MethodScan, cc.AUDIT_CLAIMED_GIFT_CHECK_BY_SCAN, actor)
+	action := cc.AUDIT_CLAIMED_GIFT_CHECK_BY_SCAN
+	if viaRFID {
+		action = cc.AUDIT_CLAIMED_GIFT_CHECK_BY_RFID
+	}
+	out, err := s.claim(ctx, *m, models.MethodScan, action, actor)
 	if err != nil {
 		return nil, err
 	}

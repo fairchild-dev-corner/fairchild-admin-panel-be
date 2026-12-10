@@ -54,8 +54,11 @@ func (r *GiftChecksRepository) ListMembers(ctx context.Context, search string) (
 	where, args := ` WHERE q.m_id <> '' AND q.m_qr <> ''`, []any(nil)
 	if search != "" {
 		like := "%" + utils.EscapeLike(search) + "%"
-		where += ` AND (q.m_id LIKE ? OR CONCAT_WS(' ', u.first_name, u.middle_name, u.last_name, u.suffix) LIKE ?)`
-		args = []any{like, like}
+		// Also the company id and the name on the RFID card list, which name members
+		// who have no portal account.
+		where += ` AND (q.m_id LIKE ? OR CONCAT_WS(' ', u.first_name, u.middle_name, u.last_name, u.suffix) LIKE ?
+		          OR q.m_id IN (SELECT member_no FROM member_rfid_cards WHERE company_id LIKE ? OR listed_name LIKE ?))`
+		args = []any{like, like, like, like}
 	}
 	rows, err := r.DB.QueryContext(ctx, qrMemberColumns+qrMembers+where+` ORDER BY q.m_id`, args...)
 	if err != nil {

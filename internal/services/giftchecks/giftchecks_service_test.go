@@ -24,6 +24,7 @@ type fakeRepo struct {
 	audits   []audit_models.AuditLog
 	periodOn bool
 	list     map[string]models.ListEntry // the GC list by member key; nil = none uploaded
+	cards    []models.RFIDEntry          // the RFID card list
 }
 
 func newFakeRepo() *fakeRepo {
