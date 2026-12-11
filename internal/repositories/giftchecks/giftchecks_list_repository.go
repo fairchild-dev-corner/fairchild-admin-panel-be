@@ -45,10 +45,11 @@ func (r *GiftChecksRepository) ListSummary(ctx context.Context) (*models.ListSum
 		return nil, err
 	}
 	var at time.Time
+	var lastCount int
 	err := r.DB.QueryRowContext(ctx,
-		`SELECT COALESCE(file_name, ''), uploaded_by_name, uploaded_at
+		`SELECT COALESCE(file_name, ''), uploaded_by_name, uploaded_at, member_count
 		 FROM gift_check_list_uploads ORDER BY id DESC LIMIT 1`,
-	).Scan(&s.FileName, &s.UploadedBy, &at)
+	).Scan(&s.FileName, &s.UploadedBy, &at, &lastCount)
 	if errors.Is(err, sql.ErrNoRows) {
 		return &s, nil
 	}
@@ -56,6 +57,8 @@ func (r *GiftChecksRepository) ListSummary(ctx context.Context) (*models.ListSum
 		return nil, err
 	}
 	s.UploadedAt = at.UTC().Format(time.RFC3339)
+	// The latest upload has no members: the list was cleared.
+	s.Cleared = s.Count == 0 && lastCount == 0
 	return &s, nil
 }
 
@@ -86,7 +89,7 @@ func (r *GiftChecksRepository) ReplaceList(ctx context.Context, fileName string,
 			utils.NullIfEmpty(fileName), len(members), byID, utils.Truncate(by, 255)); err != nil {
 			return err
 		}
-		audit.Target = utils.Truncate(fileName, 200)
+		audit.Target = utils.Truncate(fileName, 100)
 		return audit_repo.InsertAuditLogTx(ctx, tx, audit)
 	})
 }

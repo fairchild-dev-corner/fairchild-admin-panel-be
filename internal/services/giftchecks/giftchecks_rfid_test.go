@@ -197,3 +197,37 @@ func TestSearchByCompanyID(t *testing.T) {
 		}
 	}
 }
+
+// Every claim, undo and list change moves the pulse the panel polls, and an
+// idle page doesn't.
+func TestPulseChangesWithClaimsAndList(t *testing.T) {
+	repo := newFakeRepo()
+	svc := newService(repo)
+	ctx := context.Background()
+	actor := audit_models.Actor{UserPanelID: 1, Name: "Counter"}
+
+	version := func() string {
+		p, err := svc.Pulse(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.Version
+	}
+	idle := version()
+	if version() != idle {
+		t.Error("an idle page must see the same version")
+	}
+	if _, err := svc.Scan(ctx, "45486c6b71553975", actor); err != nil {
+		t.Fatal(err)
+	}
+	claimed := version()
+	if claimed == idle {
+		t.Error("a claim must change the version")
+	}
+	if _, err := svc.Unclaim(ctx, "005920", actor); err != nil {
+		t.Fatal(err)
+	}
+	if version() == claimed {
+		t.Error("an undone claim must change the version")
+	}
+}

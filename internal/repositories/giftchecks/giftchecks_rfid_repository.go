@@ -105,7 +105,7 @@ func (r *GiftChecksRepository) ReplaceRFID(ctx context.Context, fileName string,
 			utils.NullIfEmpty(fileName), len(cards), byID, utils.Truncate(by, 255)); err != nil {
 			return err
 		}
-		audit.Target = utils.Truncate(fileName, 200)
+		audit.Target = utils.Truncate(fileName, 100)
 		return audit_repo.InsertAuditLogTx(ctx, tx, audit)
 	})
 }

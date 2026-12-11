@@ -593,3 +593,17 @@ func (s *GiftChecksService) SetControl(ctx context.Context, req *models.SetContr
 	}
 	return s.repo.GetControl(ctx)
 }
+
+// Pulse is the fingerprint the panel polls to keep the counts live: it
+// changes whenever a claim is made, undone or reset, or the GC list changes.
+func (s *GiftChecksService) Pulse(ctx context.Context) (*models.Pulse, error) {
+	year := claimYear()
+	claims, lastClaim, lastList, err := s.repo.Pulse(ctx, year)
+	if err != nil {
+		return nil, err
+	}
+	return &models.Pulse{
+		Version: strconv.Itoa(claims) + "." + strconv.FormatInt(lastClaim, 10) + "." + strconv.FormatInt(lastList, 10),
+		Year:    year, Claimed: claims,
+	}, nil
+}

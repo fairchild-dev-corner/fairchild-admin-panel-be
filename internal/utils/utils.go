@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-playground/validator/v10"
 )
@@ -37,11 +38,15 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 // EscapeLike makes user input match literally inside a LIKE pattern.
 func EscapeLike(s string) string { return likeEscaper.Replace(s) }
 
-// Truncate cuts s to at most n bytes - used for client-supplied values (user
-// agent) written into fixed-width columns.
+// Truncate cuts s to at most n bytes, never in the middle of a character -
+// used for client-supplied values (user agent, file names) written into
+// fixed-width columns.
 func Truncate(s string, n int) string {
 	if len(s) <= n {
 		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
 	}
 	return s[:n]
 }

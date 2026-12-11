@@ -276,3 +276,17 @@ func (r *GiftChecksRepository) SetControl(ctx context.Context, enabled bool, byI
 		return audit_repo.InsertAuditLogTx(ctx, tx, audit)
 	})
 }
+
+// Pulse reads the numbers that change whenever a claim is added, removed or
+// reset or the GC list is replaced, in two cheap indexed queries (no member
+// is loaded): how many claims there are this year, the newest claim id, and the
+// newest GC list upload id.
+func (r *GiftChecksRepository) Pulse(ctx context.Context, year int) (claims int, lastClaimID, lastListID int64, err error) {
+	if err = r.DB.QueryRowContext(ctx,
+		`SELECT COUNT(*), COALESCE(MAX(id), 0) FROM gift_check_claims WHERE claim_year = ?`, year,
+	).Scan(&claims, &lastClaimID); err != nil {
+		return 0, 0, 0, err
+	}
+	err = r.DB.QueryRowContext(ctx, `SELECT COALESCE(MAX(id), 0) FROM gift_check_list_uploads`).Scan(&lastListID)
+	return claims, lastClaimID, lastListID, err
+}

@@ -2,7 +2,7 @@ package models
 
 // Limits of a GC list upload.
 const (
-	MaxListBytes = 5 << 20
+	MaxListBytes = 25 << 20
 	MaxListRows  = 50000
 )
 
@@ -60,4 +60,8 @@ type ListSummary struct {
 	FileName   string `json:"fileName,omitempty"`
 	UploadedAt string `json:"uploadedAt,omitempty"`
 	UploadedBy string `json:"uploadedBy,omitempty"`
+	// The list was cleared by an admin (see the service's ClearList): it is
+	// empty and nobody can claim, unlike no list at all, which falls back to the
+	// ledger rule. Uploading a list ends it.
+	Cleared bool `json:"cleared"`
 }

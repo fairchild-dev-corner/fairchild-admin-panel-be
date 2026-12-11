@@ -164,10 +164,19 @@ func parseList(fileName string, data []byte) (rows []models.ListEntry, duplicate
 // loadList is the GC list by member key, or nil while none was uploaded.
 func (s *GiftChecksService) loadList(ctx context.Context) (map[string]models.ListEntry, error) {
 	list, err := s.repo.ListEntries(ctx)
-	if err != nil || len(list) == 0 {
+	if err != nil || len(list) > 0 {
+		return list, err
+	}
+	// No members: either no list was ever uploaded (nil: the ledger rule
+	// applies) or an admin cleared it (empty but not nil: nobody can claim).
+	summary, err := s.repo.ListSummary(ctx)
+	if err != nil {
 		return nil, err
 	}
-	return list, nil
+	if summary.Cleared {
+		return map[string]models.ListEntry{}, nil
+	}
+	return nil, nil
 }
 
 func (s *GiftChecksService) ListSummary(ctx context.Context) (*models.ListSummary, error) {
@@ -269,6 +278,21 @@ func (s *GiftChecksService) SaveList(ctx context.Context, req *models.SaveListRe
 	}
 	if err := s.repo.ReplaceList(ctx, fileName, keys, members, actor.UserPanelID, actor.Name,
 		actor.Log(cc.AUDIT_UPLOADED_GIFT_CHECK_LIST, "")); err != nil {
+		return nil, err
+	}
+	return s.repo.ListSummary(ctx)
+}
+
+// ClearList empties the GC list so that nobody can claim a gift check (every
+// member shows "can't claim") until a new list is uploaded, once the admin's
+// own password checks out (a wrong one counts toward the login lockout, like
+// the other resets). Claims already made are kept.
+func (s *GiftChecksService) ClearList(ctx context.Context, req *models.ResetRequest, actor audit_models.Actor, userAgent string) (*models.ListSummary, error) {
+	if err := s.passwords.ConfirmPassword(ctx, actor.UserPanelID, req.Password, actor.IP, userAgent); err != nil {
+		return nil, err
+	}
+	if err := s.repo.ReplaceList(ctx, "", nil, nil, actor.UserPanelID, actor.Name,
+		actor.Log(cc.AUDIT_CLEARED_GIFT_CHECK_LIST, "")); err != nil {
 		return nil, err
 	}
 	return s.repo.ListSummary(ctx)

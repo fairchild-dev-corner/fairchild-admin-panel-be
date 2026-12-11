@@ -24,6 +24,9 @@ type GiftChecksRepositoryInterface interface {
 	QRMemberNos(ctx context.Context) ([]string, error)
 	// The member with that member number, or nil, nil.
 	FindMember(ctx context.Context, memberNo string) (*models.QRMember, error)
+	// The claims made in year, the newest claim id and the newest GC list upload
+	// id: what the live counts are keyed on.
+	Pulse(ctx context.Context, year int) (claims int, lastClaimID, lastListID int64, err error)
 	// Every claim recorded for year, by member number.
 	Claims(ctx context.Context, year int) (map[string]models.Claim, error)
 	// Records the claim and audits it in one transaction. false, with the

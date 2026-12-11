@@ -167,3 +167,14 @@ type SetControlRequest struct {
 	Enabled  *bool  `json:"enabled" validate:"required"`
 	Password string `json:"password" validate:"required"`
 }
+
+// Pulse is GET /admin/gift-checks/pulse: a cheap fingerprint of everything
+// that changes the Gift Checks counts (claims made, undone or reset, and the
+// GC list uploaded or cleared). The panel polls it every few seconds and
+// reloads the page's numbers only when Version differs from the last one, so
+// every device sees another device's scan without a reload.
+type Pulse struct {
+	Version string `json:"version"`
+	Year    int    `json:"year"`
+	Claimed int    `json:"claimed"`
+}

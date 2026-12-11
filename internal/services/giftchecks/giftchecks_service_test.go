@@ -604,7 +604,7 @@ func (f *fakeRepo) ListEntries(context.Context) (map[string]models.ListEntry, er
 }
 
 func (f *fakeRepo) ListSummary(context.Context) (*models.ListSummary, error) {
-	return &models.ListSummary{Count: len(f.list)}, nil
+	return &models.ListSummary{Count: len(f.list), Cleared: f.list != nil && len(f.list) == 0}, nil
 }
 
 func (f *fakeRepo) ReplaceList(_ context.Context, _ string, keys []string, members []models.ListEntry, _ int64, _ string, audit *audit_models.AuditLog) error {
@@ -614,4 +614,8 @@ func (f *fakeRepo) ReplaceList(_ context.Context, _ string, keys []string, membe
 	}
 	f.audits = append(f.audits, *audit)
 	return nil
+}
+
+func (f *fakeRepo) Pulse(context.Context, int) (int, int64, int64, error) {
+	return len(f.claims), int64(len(f.claims)) * 10, int64(len(f.list)), nil
 }

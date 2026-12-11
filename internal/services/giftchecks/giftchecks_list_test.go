@@ -3,9 +3,12 @@ package services
 import (
 	"bytes"
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
+	cc "fairchild-admin-panel-be/internal/constants"
+	audit_models "fairchild-admin-panel-be/internal/models/audit"
 	models "fairchild-admin-panel-be/internal/models/giftchecks"
 
 	"github.com/xuri/excelize/v2"
@@ -174,5 +177,53 @@ func TestEmptyTabHasNonNilItems(t *testing.T) {
 	}
 	if page.Items == nil {
 		t.Error("Items is nil, which serialises as null")
+	}
+}
+
+func TestClearListLeavesNobodyAbleToClaim(t *testing.T) {
+	repo := newFakeRepo()
+	pw := &fakePasswords{right: "secret", err: cc.ErrPasswordIncorrect}
+	svc := newService(repo)
+	svc.passwords = pw
+	ctx := context.Background()
+	actor := audit_models.Actor{UserPanelID: 1, Name: "Admin"}
+
+	// With no list, 005920 (regular, open account) can claim by the ledger rule.
+	if res, err := svc.Lookup(ctx, "45486c6b71553975"); err != nil || res.Member == nil || !res.Member.Eligible {
+		t.Fatalf("before: %+v %v", res, err)
+	}
+
+	// A wrong password changes nothing.
+	if _, err := svc.ClearList(ctx, &models.ResetRequest{Password: "nope"}, actor, "ua"); !errors.Is(err, cc.ErrPasswordIncorrect) {
+		t.Fatalf("wrong password: %v", err)
+	}
+	if repo.list != nil {
+		t.Fatal("a wrong password must not clear the list")
+	}
+
+	sum, err := svc.ClearList(ctx, &models.ResetRequest{Password: "secret"}, actor, "ua")
+	if err != nil || !sum.Cleared || sum.Count != 0 {
+		t.Fatalf("clear: %+v %v", sum, err)
+	}
+	if got := repo.audits[len(repo.audits)-1].Action; got != cc.AUDIT_CLEARED_GIFT_CHECK_LIST {
+		t.Errorf("audit action = %q", got)
+	}
+
+	// Now nobody can claim, whatever their ledger type.
+	res, err := svc.Scan(ctx, "45486c6b71553975", actor)
+	if err != nil || res.Outcome != models.OutcomeNotEligible || res.Member.IneligibleReason != reasonNotOnList {
+		t.Fatalf("after clear: %+v %v", res, err)
+	}
+	page, err := svc.List(ctx, models.GiftCheckListQuery{Status: models.TabAll, Page: 1, PageSize: 15})
+	if err != nil || page.Counts.Unclaimed != 0 || page.Counts.NoQR != 0 || page.Counts.Ineligible != page.Counts.All {
+		t.Fatalf("counts after clear: %+v %v", page.Counts, err)
+	}
+
+	// Uploading a list ends the cleared state.
+	if _, err := svc.SaveList(ctx, &models.SaveListRequest{FileName: "x.csv", Members: []models.ListEntry{{MemberNo: "005920"}}}, actor); err != nil {
+		t.Fatal(err)
+	}
+	if res, err = svc.Lookup(ctx, "45486c6b71553975"); err != nil || !res.Member.Eligible {
+		t.Fatalf("after upload: %+v %v", res, err)
 	}
 }

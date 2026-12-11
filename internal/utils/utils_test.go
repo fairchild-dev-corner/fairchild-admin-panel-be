@@ -72,3 +72,20 @@ func BenchmarkUtilities(b *testing.B) {
 		_ = EscapeLike(input)
 	}
 }
+
+func TestTruncateKeepsWholeCharacters(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		n    int
+		want string
+	}{
+		{"short", 10, "short"},
+		{"abcdef", 3, "abc"},
+		{"ñandú", 2, "ñ"}, // "ñ" is two bytes
+		{"ñandú", 1, ""},  // not even one whole character fits
+	} {
+		if got := Truncate(tc.in, tc.n); got != tc.want {
+			t.Errorf("Truncate(%q, %d) = %q, want %q", tc.in, tc.n, got, tc.want)
+		}
+	}
+}

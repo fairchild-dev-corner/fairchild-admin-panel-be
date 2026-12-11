@@ -104,13 +104,18 @@ func (r *AuditRepository) ListAuditLogs(ctx context.Context, q models.AuditLogQu
 	return entries, total, rows.Err()
 }
 
+// auditTargetMax is the width of admin_audit_logs.target (VARCHAR(100)); a longer
+// target, such as an uploaded file's name, is cut rather than failing the
+// whole mutation.
+const auditTargetMax = 100
+
 // InsertAuditLogTx writes one admin_audit_logs row inside tx, so the entry
 // commits or rolls back together with the mutation it describes.
 func InsertAuditLogTx(ctx context.Context, tx *sql.Tx, e *models.AuditLog) error {
 	_, err := tx.ExecContext(ctx,
 		`INSERT INTO admin_audit_logs (user_panel_id, actor_name, action, target, ip_address)
 		 VALUES (?, ?, ?, ?, ?)`,
-		e.UserPanelID, utils.Truncate(e.ActorName, 200), e.Action, e.Target, utils.NullIfEmpty(e.IPAddress),
+		e.UserPanelID, utils.Truncate(e.ActorName, 200), e.Action, utils.Truncate(e.Target, auditTargetMax), utils.NullIfEmpty(e.IPAddress),
 	)
 	return err
 }

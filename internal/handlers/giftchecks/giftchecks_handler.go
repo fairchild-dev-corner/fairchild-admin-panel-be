@@ -35,6 +35,7 @@ func NewHandler(service *service.GiftChecksService) *GiftChecksHandler {
 func (h *GiftChecksHandler) RegisterRoutes(admin *gin.RouterGroup) {
 	need := middlewares.RequireCapability
 	admin.GET("/gift-checks", need(caps.GiftChecksView), h.handleList)
+	admin.GET("/gift-checks/pulse", need(caps.GiftChecksView), h.handlePulse)
 	admin.POST("/gift-checks/scan", need(caps.GiftChecksClaim), h.handleScan)
 	admin.GET("/gift-checks/export", need(caps.GiftChecksController), h.handleExport)
 	admin.GET("/gift-checks/control", need(caps.GiftChecksController), h.handleGetControl)
@@ -46,6 +47,7 @@ func (h *GiftChecksHandler) RegisterRoutes(admin *gin.RouterGroup) {
 	admin.GET("/gift-checks/rfid", need(caps.GiftChecksListView), h.handleRFIDSummary)
 	admin.POST("/gift-checks/rfid/check", need(caps.GiftChecksListManage), h.handleRFIDCheck)
 	admin.PUT("/gift-checks/rfid", need(caps.GiftChecksListManage), h.handleRFIDSave)
+	admin.POST("/gift-checks/list/clear", need(caps.GiftChecksReset), h.handleListClear)
 	admin.POST("/gift-checks/reset", need(caps.GiftChecksReset), h.handleReset)
 	admin.POST("/gift-checks/:memberNo/qr", need(caps.GiftChecksClaim), h.handleQRCode)
 	admin.PUT("/gift-checks/:memberNo/claim", h.handleSetClaim)
@@ -252,4 +254,16 @@ func atoiOr(s string, fallback int) int {
 		return n
 	}
 	return fallback
+}
+
+// handlePulse: GET /admin/gift-checks/pulse - changes whenever the Gift Checks
+// counts could have, so the page can refresh itself when another device scans.
+func (h *GiftChecksHandler) handlePulse(ctx *gin.Context) {
+	p, err := h.service.Pulse(ctx)
+	if err != nil {
+		writeError(ctx, err)
+		return
+	}
+	ctx.Header("Cache-Control", "no-store")
+	loggers.SuccessResponse(ctx, p)
 }

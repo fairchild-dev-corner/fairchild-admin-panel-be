@@ -118,3 +118,23 @@ func (h *GiftChecksHandler) handleRFIDSave(ctx *gin.Context) {
 	}
 	loggers.SuccessResponse(ctx, s)
 }
+
+// handleListClear: POST /admin/gift-checks/list/clear {password} - empties the
+// GC list so nobody can claim until a new one is uploaded. Needs the admin's
+// own password.
+func (h *GiftChecksHandler) handleListClear(ctx *gin.Context) {
+	actor, ok := middlewares.ActorFromContext(ctx)
+	if !ok {
+		return
+	}
+	var req models.ResetRequest
+	if !utils.ValidatePayload(ctx, &req) {
+		return
+	}
+	s, err := h.service.ClearList(ctx, &req, actor, ctx.Request.UserAgent())
+	if err != nil {
+		writeError(ctx, err)
+		return
+	}
+	loggers.SuccessResponse(ctx, s)
+}
